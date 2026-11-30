@@ -651,7 +651,7 @@ VIEWS.cobrosNeg = async () => {
   const fila = l => { const n = neg(l.negocioId), v = l.vence && new Date(l.vence).getTime() < ahora;
     return `<tr><td><b>${esc(l.negocio || n.nombre || l.negocioId)}</b>${n.bloqueoCobro ? ` <span class="st bad">🔒 oculto</span>` : ""}<small>Semana del ${semTxt(l)}${l.arrastre ? " + anteriores" : ""}</small></td><td>${l.pedidos}</td><td class="r">${S(l.ventasTotal)}</td><td>${l.pct}%</td><td class="r"><b>${S(l.total)}</b></td>
       <td>${l.estado === "pendiente" ? `<span class="${v ? "neg" : ""}">${v ? "Venció " : "Vence "}${fmtF(l.vence)}</span>` : l.estado === "pagada" ? `<small>${fmtFH(l.aprobado)}</small>` : ""}</td>
-      <td class="nw">${l.estado === "pendiente" && (l.whatsapp || n.whatsapp) ? `<button class="btn btn-wa btn-sm" data-rec="${esc(l.id)}">${ico("wa")} Recordar</button>` : ""}
+      <td class="nw">${l.estado === "pendiente" ? `<button class="btn btn-pri btn-sm" data-pag="${esc(l.id)}">${ico("check")} Ya pagó</button> <button class="btn btn-light btn-sm" data-plz="${esc(l.id)}">Dar plazo</button> ` : ""}${l.estado === "pendiente" && (l.whatsapp || n.whatsapp) ? `<button class="btn btn-wa btn-sm" data-rec="${esc(l.id)}">${ico("wa")} Recordar</button>` : ""}
         ${l.estado === "pagada" ? (l.comprobante ? `<span class="st ok">🧾 ${esc(l.comprobante.numero)}</span>${l.comprobante.url ? ` <a class="btn btn-light btn-xs" href="${esc(l.comprobante.url)}" target="_blank" rel="noopener">Ver</a>` : ""}`
           : `<button class="btn btn-light btn-xs" data-cpy="${esc(l.id)}" title="Datos para la boleta o factura">${ico("file")} Datos</button> <button class="btn btn-pri btn-xs" data-emi="${esc(l.id)}">🧾 Ya la emití</button>`) : ""}</td></tr>`; };
   $("#view").innerHTML = topBar("Cobros a negocios", `Cada lunes se liquida la semana (lunes a domingo). Tienen hasta el miércoles para pagar por Yape; si no, su tienda se oculta sola. Ventas menores de ${S(COB.minVentas)}: se acumulan.`,
@@ -679,6 +679,24 @@ VIEWS.cobrosNeg = async () => {
         { alAbrir: F => { $("#ceF", F).onchange = async e => { const f = e.target.files[0]; if (!f) return; if (f.size > 3 * 1024 * 1024) return toast("El archivo pesa más de 3 MB", true);
           if (f.type === "application/pdf") { ARCH = await leerArchivo(f); EXT = "pdf"; $("#ceV").textContent = "✅"; } else { ARCH = await redimensionar(f, 1400, .8); EXT = "jpg"; $("#ceV").style.backgroundImage = `url('${ARCH}')`; $("#ceV").textContent = ""; } }; } }); }
     if (t) { CN_T = t.dataset.cnt; return VIEWS.cobrosNeg(); }
+    // ¿Le queda otra semana vencida sin pagar? (si no, su tienda vuelve a aparecer)
+    const otraVencida = (l, hasta = ahora) => L.some(x => x.negocioId === l.negocioId && x.id !== l.id && x.estado === "pendiente" && x.vence && new Date(x.vence).getTime() < hasta);
+    const pag2 = e.target.closest("[data-pag]"), plz = e.target.closest("[data-plz]");
+    if (pag2) { const l = L.find(x => x.id === pag2.dataset.pag);
+      return modal("Registrar pago", `<p class="muted">${esc(l.negocio)} · semana del ${semTxt(l)} · debe <b>${S(l.total)}</b>. Úsalo cuando el negocio te pagó directo (Yape, efectivo o transferencia) sin subir la captura en su panel.</p>
+        <div class="g2">${fld("medio", "¿Cómo pagó?", "Yape", { opts: ["Yape", "Efectivo", "Transferencia", "Plin"] })}${fld("operacion", "N.° de operación (opcional)", "", { ph: "Ej. 12345678" })}</div>
+        <div class="alert warn sm">${ico("alert")} <span>Confirma que el dinero llegó antes de guardar.</span></div>`,
+        async d => { const ah = new Date().toISOString(), resta = otraVencida(l);
+          await DB.batch([{ op: "set", col: "liquidaciones", id: l.id, data: { estado: "pagada", aprobado: ah, actualizado: ah, pago: { ...(l.pago || {}), manual: true, medio: d.medio, operacion: String(d.operacion || "").trim().slice(0, 40), monto: l.total, fecha: ah } } },
+            ...(resta ? [] : [{ op: "set", col: "negocios", id: l.negocioId, data: { bloqueoCobro: false } }])]);
+          toast(resta ? "✅ Pago registrado (aún debe otra semana vencida)" : "✅ Pago registrado · su tienda ya está visible"); VIEWS.cobrosNeg(); }, "Guardar pago"); }
+    if (plz) { const l = L.find(x => x.id === plz.dataset.plz);
+      return modal("Dar más plazo", `<p class="muted">${esc(l.negocio)} · semana del ${semTxt(l)} · <b>${S(l.total)}</b>. Su tienda vuelve a aparecer y tiene hasta la nueva fecha para pagar. Si no paga, se oculta sola otra vez.</p>
+        ${fld("dias", "Plazo", "3", { full: true, opts: [["1", "1 día más"], ["3", "3 días más"], ["7", "7 días más"]] })}`,
+        async d => { const nv = new Date(Date.now() + (+d.dias || 3) * 864e5); nv.setHours(23, 59, 0, 0); const resta = otraVencida(l);
+          await DB.batch([{ op: "set", col: "liquidaciones", id: l.id, data: { vence: nv.toISOString(), plazoExtra: (l.plazoExtra || 0) + 1, actualizado: new Date().toISOString() } },
+            ...(resta ? [] : [{ op: "set", col: "negocios", id: l.negocioId, data: { bloqueoCobro: false } }])]);
+          toast(resta ? "Plazo dado (aún tiene otra semana vencida: sigue oculto)" : `✅ Plazo hasta el ${fmtF(nv.toISOString())} · su tienda ya está visible`); VIEWS.cobrosNeg(); }, "Dar plazo"); }
     if (ok) { const l = L.find(x => x.id === ok.dataset.ok), ah = new Date().toISOString();
       // Si ya no le queda nada vencido sin pagar, su tienda vuelve a aparecer
       const resta = L.some(x => x.negocioId === l.negocioId && x.id !== l.id && x.estado === "pendiente" && x.vence && new Date(x.vence).getTime() < ahora);
