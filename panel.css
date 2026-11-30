@@ -381,3 +381,6 @@ h1, h2 { font-family: "Manrope", system-ui, sans-serif; letter-spacing: -.02em; 
 .msh-th, .msh-tr { display: grid; grid-template-columns: 80px 80px 200px 1fr 90px 110px; gap: 10px; align-items: center; padding: 9px 4px; font-size: .88rem; border-bottom: 1px solid #F4F0F7; }
 .msh-th { font-size: .75rem; font-weight: 800; color: #6b6478; text-transform: uppercase; } .msh-tr small { display: block; color: #6b6478; font-size: .75rem; } .msh-rech { margin-top: 10px; }
 @media (max-width: 900px) { .msh-k { grid-template-columns: 1fr 1fr; } .msh-2 { grid-template-columns: 1fr; } .msh-th { display: none; } .msh-tr { grid-template-columns: 1fr 1fr; } }
+/* 🏍️ Taxi en moto */
+#txP { margin: 6px 0 12px; } #txP .chip { display: inline-flex; align-items: center; gap: 6px; } #txP .x { border: 0; background: rgba(0,0,0,.12); color: inherit; width: 20px; height: 20px; border-radius: 50%; cursor: pointer; line-height: 1; font-weight: 800; }
+h3.sm { font-size: .95rem; margin: 14px 0 6px; }
