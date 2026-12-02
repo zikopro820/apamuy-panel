@@ -43,7 +43,7 @@ function pantallaLogin(modo = "entrar") {
     if (!u) return pantallaLogin();
     ADMIN = esAdmin(u);
     if (ADMIN) return armar(NAV_ADM, "resumen");
-    NEG = await DB.get("negocios", u.uid).catch(() => null);
+    NEG = await DB.getRapido("negocios", u.uid, n => { if (!NEG || n.estado !== NEG.estado) return location.reload(); NEG = { ...NEG, ...n }; }).catch(() => null);
     if (!NEG) return pantallaRegistro();
     // Ferreterías y talleres: reciben las búsquedas de repuestos (y los talleres, el auxilio mecánico)
     const nav = recibeBusq(NEG.rubro) || NEG.rubro === "talleres" ? NAV_NEG.flatMap(x => x[0] === "pedidos" ? [x, ["solicitudes", "search", NEG.rubro === "talleres" ? "Repuestos y auxilio" : "Buscan repuestos"]] : [x]) : NAV_NEG;
