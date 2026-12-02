@@ -6,7 +6,7 @@
 const VIEWS = {}; let VISTA = "", YO = null, NEG = null, ADMIN = false;
 const NAV_NEG = [["inicio", "home", "Inicio"], ["pedidos", "bell", "Pedidos"], ["carta", "fire", "Carta y precios"], ["caja", "cash", "Caja"], ["comision", "percent", "Comisión Apamuy"], ["negocio", "store", "Mi negocio"]];
 const NAV_ADM = [["resumen", "home", "Resumen"], ["negocios", "store", "Negocios"], ["pedidosAdm", "bell", "Pedidos"], ["enviosAdm", "box", "Envíos y mudanzas"], ["comisiones", "percent", "Comisiones"], ["cobrosNeg", "cash", "Cobros negocios"], ["consultar", "search", "Consultar DNI / RUC"], ["repartidores", "bike", "Repartidores"], ["taxiAdm", "bike", "Taxi en moto"], ["cobrosRep", "cash", "Cobros repartidores"],
-  ["clientes", "users", "Clientes"], ["web", "compass", "Página web"], ["rubros", "grid", "Rubros"], ["banners", "star", "Banners"], ["qrNeg", "grid", "QR de negocios"], ["config", "gear", "Comisión y delivery"]];
+  ["clientes", "users", "Clientes"], ["web", "compass", "Página web"], ["rubros", "grid", "Rubros"], ["banners", "star", "Banners"], ["promosAdm", "tag", "Promociones"], ["sorteosAdm", "star", "Sorteos"], ["qrNeg", "grid", "QR de negocios"], ["config", "gear", "Comisión y delivery"]];
 const ESTADOS_N = { pendiente: ["En revisión", "warn"], activo: ["Activo", "ok"], suspendido: ["Suspendido", "bad"], rechazado: ["Rechazado", "bad"] };
 const estN = e => { const [t, c] = ESTADOS_N[e] || [e, "mute"]; return `<span class="st ${c}">${t}</span>`; };
 const estP = (e, p) => { const [t, c] = EST_P[e] || [e, "mute"]; return `<span class="st ${c}">${p && p.entrega === "recojo" && e === "listo" ? "Listo para recoger" : t}</span>`; };
@@ -418,7 +418,7 @@ VIEWS.carta = async () => {
     ${!CATS.length ? `<div class="alert warn">${ico("alert")} <span>Primero crea tus <b>categorías</b> (ej. Pollos, Combos, Bebidas) y luego agrega tus platos.</span></div>` : ""}
     <section class="card"><div class="card-h"><input class="q" id="pq" placeholder="Buscar plato…" value="${esc(PQ)}"><span class="muted sm">${l.length} plato(s)</span></div>
       <div class="tbl-w"><table class="tbl"><thead><tr><th></th><th>Plato</th><th>Categoría</th><th class="r">${SV ? "Desde" : "Precio"}</th><th>${SV ? "Disponible" : "Hay hoy"}</th><th>Visible</th><th></th></tr></thead><tbody>
-      ${l.map(p => `<tr class="${p.activo === false ? "off" : ""}"><td>${p.foto ? `<span class="p-th" style="background-image:url('${esc(p.foto)}')"></span>` : `<span class="p-th em">🍽️</span>`}</td><td><b>${esc(p.nombre)}</b><small>${(p.opciones || []).map(g => esc(g.titulo)).join(" · ") || "sin opciones"}</small></td><td>${esc(cn(p.cat))}</td>
+      ${l.map(p => `<tr class="${p.activo === false ? "off" : ""}"><td>${p.foto ? `<span class="p-th" style="background-image:url('${esc(p.foto)}')"></span>` : `<span class="p-th em">🍽️</span>`}</td><td><b>${esc(p.nombre)}</b>${p.exclusivo ? ` <span class="st warn">🔥 Solo Apamuy</span>` : ""}${p.oferta && (p.oferta.dias || []).length ? ` <span class="st info">⚡ ${esc(diasTxt(p.oferta.dias))} · ${S(p.oferta.precio)}</span>` : ""}${p.promoBloqueada ? ` <span class="st bad">Promo quitada por Apamuy</span>` : ""}<small>${(p.opciones || []).map(g => esc(g.titulo)).join(" · ") || "sin opciones"}</small></td><td>${esc(cn(p.cat))}</td>
         <td class="r"><input class="q precio" type="number" min="0" step="0.1" value="${p.precio}" data-pr="${esc(p.id)}" aria-label="Precio de ${esc(p.nombre)}">${dtoDe(p) ? `<small class="dto-p">-${dtoDe(p)}% · antes ${S(p.precioAntes)}</small>` : ""}</td>
         <td><label class="sw"><input type="checkbox" data-hay="${esc(p.id)}" ${p.agotado ? "" : "checked"}><i></i><span>${p.agotado ? "Agotado" : "Sí"}</span></label></td><td><label class="sw"><input type="checkbox" data-vis="${esc(p.id)}" ${p.activo === false ? "" : "checked"}><i></i></label></td>
         <td><button class="btn btn-light btn-sm" data-ep="${esc(p.id)}" aria-label="Editar">${ico("edit")}</button></td></tr>`).join("") || `<tr><td colspan="7" class="muted">Aún no tienes platos.</td></tr>`}</tbody></table></div></section>`;
@@ -426,9 +426,10 @@ VIEWS.carta = async () => {
   $("#pq").onchange = e => { PQ = e.target.value; VIEWS.carta(); }; $("#nPl").onclick = () => CATS.length ? formPlato() : formCats(); $("#nCat").onclick = formCats;
   $("#view").onclick = e => { const b = e.target.closest("[data-ep]"); if (b) formPlato(PRODS.find(p => p.id === b.dataset.ep)); };
   $("#view").onchange = async e => { const t = e.target, p = PRODS.find(x => x.id === (t.dataset.hay || t.dataset.vis || t.dataset.pr)); if (!p) return;
-    if (t.dataset.hay) { await DB.set(col, p.id, { agotado: !t.checked }); t.nextElementSibling.nextElementSibling.textContent = t.checked ? "Sí" : "Agotado"; toast(t.checked ? "Disponible" : "Agotado en la app"); }
-    if (t.dataset.vis) { await DB.set(col, p.id, { activo: t.checked }); t.closest("tr").classList.toggle("off", !t.checked); toast(t.checked ? "Visible en la app" : "Oculto en la app"); }
-    if (t.dataset.pr) { const v = r2(t.value); if (!(v > 0)) { t.value = p.precio; return toast("Precio no válido", true); } await DB.set(col, p.id, { precio: v }); p.precio = v; toast(`${p.nombre}: ${S(v)}`); } };
+    const sync = () => tienePromo(p) && DB.set("promos", `${NEG.id}_${p.id}`, { agotado: !!p.agotado, activo: p.activo !== false, precio: +p.precio }).catch(() => {});
+    if (t.dataset.hay) { await DB.set(col, p.id, { agotado: !t.checked }); p.agotado = !t.checked; sync(); t.nextElementSibling.nextElementSibling.textContent = t.checked ? "Sí" : "Agotado"; toast(t.checked ? "Disponible" : "Agotado en la app"); }
+    if (t.dataset.vis) { await DB.set(col, p.id, { activo: t.checked }); p.activo = t.checked; sync(); t.closest("tr").classList.toggle("off", !t.checked); toast(t.checked ? "Visible en la app" : "Oculto en la app"); }
+    if (t.dataset.pr) { const v = r2(t.value); if (!(v > 0)) { t.value = p.precio; return toast("Precio no válido", true); } await DB.set(col, p.id, { precio: v }); p.precio = v; sync(); toast(`${p.nombre}: ${S(v)}`); } };
 };
 function formCats() {
   modal("Categorías de tu carta", `<p class="muted sm">Una por línea, en el orden en que se verán en la app. Ej.: Pollos, Combos, Bebidas, Postres.</p>${fld("lista", "Categorías", CATS.map(c => c.nombre).join("\n"), { type: "textarea", full: true, rows: 8 })}`, async d => {
@@ -439,6 +440,15 @@ function formCats() {
     quitar.forEach(c => ops.push({ op: "del", col, id: c.id })); await DB.batch(ops); toast("Categorías guardadas"); VIEWS.carta(); }, "Guardar");
 }
 const gruposTxt = g => (g.items || []).map(i => i.n + (+i.p ? ` | ${i.p}` : "")).join("\n");
+/* 🔥 Combos exclusivos y ⚡ ofertas del día: además del plato, se guarda un resumen en «promos» para que el Inicio
+   de la app los muestre con una sola consulta por ciudad. tenia = el plato ya tenía promo antes de este cambio. */
+const tienePromo = p => !!(p && (p.exclusivo || (p.oferta && (p.oferta.dias || []).length)));
+function syncPromo(p, tenia) {
+  const id = `${NEG.id}_${p.id}`;
+  if (tienePromo(p)) return DB.set("promos", id, { negocioId: NEG.id, negocio: NEG.nombre || "", rubro: NEG.rubro || "comida", prov: NEG.prov, productoId: p.id, nombre: p.nombre, foto: p.foto || "",
+    precio: +p.precio, exclusivo: !!p.exclusivo, oferta: p.oferta || null, activo: p.activo !== false, agotado: !!p.agotado, actualizado: new Date().toISOString() }, false).catch(e => console.error("promo", e));
+  if (tenia) return DB.del("promos", id).catch(() => {});
+}
 function formPlato(p) {
   let G = JSON.parse(JSON.stringify(p?.opciones || [])), FOTO = p?.foto || "", leerG = () => {};
   const plant = {}; PRODS.forEach(x => (x.opciones || []).forEach(g => { const k = g.titulo + "|" + gruposTxt(g); if (!plant[k]) plant[k] = g; }));
@@ -447,13 +457,27 @@ function formPlato(p) {
     ${fld("desc", "Descripción corta", p?.desc || "", { type: "textarea", full: true, rows: 2 })}
     ${fld("destacado", "⭐ Favorito (sale arriba)", !!p?.destacado, { type: "checkbox" })}${fld("sugerirBebida", "Ofrecer bebida al agregarlo", p ? !!p.sugerirBebida : false, { type: "checkbox" })}
     ${(NEG.extrasGratis || []).length ? fld("extrasGratis", `Ofrecer extras gratis (${esc(NEG.extrasGratis.slice(0, 3).join(", "))}…)`, !!p?.extrasGratis, { type: "checkbox" }) : ""}${fld("agotado", "Agotado hoy", !!p?.agotado, { type: "checkbox" })}${fld("activo", "Visible en la app", p ? p.activo !== false : true, { type: "checkbox" })}
+    <div class="full promo-f"><span class="lbl">🔥 Promociones en Apamuy</span>
+      ${p?.promoBloqueada ? `<div class="alert warn sm">${ico("alert")} <span>Apamuy quitó la promoción de este plato${p.promoMotivo ? `: <b>${esc(p.promoMotivo)}</b>` : ""}. Escríbenos si quieres volver a activarla.</span></div>` : `
+      ${fld("exclusivo", "🔥 Exclusivo Apamuy: solo se vende por la app (sale en «Solo en Apamuy»)", !!p?.exclusivo, { type: "checkbox", full: true })}
+      ${fld("ofOn", "⚡ Oferta del día: un precio más bajo solo ciertos días", !!(p?.oferta && (p.oferta.dias || []).length), { type: "checkbox", full: true })}
+      <div class="of-box" id="ofBox"><span class="lbl">¿Qué días?</span><div class="dias">${[1, 2, 3, 4, 5, 6, 0].map(x => `<label class="dia"><input type="checkbox" data-dia="${x}" ${(p?.oferta?.dias || []).includes(x) ? "checked" : ""}><span>${DIAS_S[x].slice(0, 3)}</span></label>`).join("")}</div>
+        ${fld("ofPrecio", "Precio de oferta (S/)", p?.oferta?.precio ?? "", { type: "number", extra: 'min="0" step="0.1"' })}<p class="muted sm" id="ofEj"></p></div>`}</div>
     <div class="full"><span class="lbl">Opciones que elige el cliente (tamaño, término, acompañamiento…)</span><div id="grps"></div>
       <div class="acts-g"><button type="button" class="btn btn-light btn-sm" id="gAdd">${ico("plus")} Nuevo grupo</button>${Object.keys(plant).length ? `<select class="q" id="gPl"><option value="">+ Copiar un grupo que ya usas…</option>${Object.entries(plant).map(([k, g]) => `<option value="${esc(k)}">${esc(g.titulo)}</option>`).join("")}</select>` : ""}</div></div></div>
     ${p ? `<button type="button" class="btn btn-light danger btn-sm" id="delP">${ico("trash")} Eliminar plato</button>` : ""}`, async d => {
     leerG(); if (G.find(g => !g.titulo || !g.items.length)) { toast("Cada grupo necesita título y al menos una opción", true); return false; }
+    // ⚡ Oferta del día: días + precio (más bajo que el normal)
+    const bloq = !!p?.promoBloqueada, dias = bloq ? [] : $$("[data-dia]:checked").map(x => +x.dataset.dia), ofP = r2(d.ofPrecio);
+    const oferta = !bloq && d.ofOn ? { dias, precio: ofP } : null;
+    if (oferta && !dias.length) { toast("Elige al menos un día para la oferta", true); return false; }
+    if (oferta && !(ofP > 0 && ofP < r2(d.precio))) { toast("El precio de oferta debe ser menor que el precio normal", true); return false; }
     const id = p?.id || "p" + Date.now().toString(36), foto = await subirFoto(`negocios/${NEG.id}/productos/${id}-${Date.now().toString(36)}.jpg`, FOTO);
-    await DB.set(`negocios/${NEG.id}/productos`, id, { nombre: d.nombre, cat: d.cat, precio: r2(d.precio), precioAntes: +d.precioAntes > +d.precio ? r2(d.precioAntes) : null, desc: d.desc, destacado: d.destacado, sugerirBebida: d.sugerirBebida, extrasGratis: !!d.extrasGratis, agotado: d.agotado, activo: d.activo, foto, opciones: G, orden: p?.orden ?? PRODS.length, actualizado: new Date().toISOString() }, false);
-    toast("Plato guardado · ya se ve en la app"); VIEWS.carta(); }, "Guardar", { wide: true, alAbrir: F => {
+    const nuevo = { nombre: d.nombre, cat: d.cat, precio: r2(d.precio), precioAntes: +d.precioAntes > +d.precio ? r2(d.precioAntes) : null, desc: d.desc, destacado: d.destacado, sugerirBebida: d.sugerirBebida, extrasGratis: !!d.extrasGratis, agotado: d.agotado, activo: d.activo, foto, opciones: G, orden: p?.orden ?? PRODS.length, actualizado: new Date().toISOString(),
+      exclusivo: !bloq && !!d.exclusivo, oferta, ...(bloq ? { promoBloqueada: true, promoMotivo: p.promoMotivo || "" } : {}) };
+    await DB.set(`negocios/${NEG.id}/productos`, id, nuevo, false);
+    await syncPromo({ ...nuevo, id }, tienePromo(p));
+    toast(tienePromo(nuevo) ? "Plato guardado · ya sale en las promociones de Apamuy" : "Plato guardado · ya se ve en la app"); VIEWS.carta(); }, "Guardar", { wide: true, alAbrir: F => {
     const pintarG = () => { $("#grps").innerHTML = G.map((g, k) => `<div class="grp" data-g="${k}"><div class="grp-h"><input class="q" data-gt value="${esc(g.titulo)}" placeholder="Título (ej. Tamaño)" aria-label="Título del grupo"><select class="q" data-gk><option value="uno" ${g.tipo !== "varios" ? "selected" : ""}>Elige 1</option><option value="varios" ${g.tipo === "varios" ? "selected" : ""}>Elige varios</option></select>
       <label class="chk"><input type="checkbox" data-gr ${g.req ? "checked" : ""}><span>Obligatorio</span></label><button type="button" class="btn btn-light btn-xs" data-gx="${k}" aria-label="Quitar grupo">${ico("trash")}</button></div>
       <textarea class="q" data-gi rows="${Math.max(3, (g.items || []).length)}" placeholder="Una opción por línea. Si cuesta más: Nombre | 3">${esc(gruposTxt(g))}</textarea></div>`).join("") || `<p class="muted sm">Sin opciones: el cliente lo agrega directo.</p>`; };
@@ -465,7 +489,11 @@ function formPlato(p) {
     $("#grps").onclick = e => { const x = e.target.closest("[data-gx]"); if (x) { leerG(); G.splice(+x.dataset.gx, 1); pintarG(); } };
     $("#fFile").onchange = async e => { const f = e.target.files[0]; if (!f) return; FOTO = await redimensionar(f, 800, .74); $("#fPrev").style.backgroundImage = `url('${FOTO}')`; };
     $("#fX").onclick = () => { FOTO = ""; $("#fPrev").style.backgroundImage = "none"; };
-    $("#delP")?.addEventListener("click", async () => { if (!confirm(`¿Eliminar «${p.nombre}»?`)) return; await DB.del(`negocios/${NEG.id}/productos`, p.id); cerrarModal(); toast("Plato eliminado"); VIEWS.carta(); }); } });
+    // Oferta: mostrar/ocultar días y precio, y un ejemplo del descuento
+    const ofSync = () => { const box = $("#ofBox", F); if (!box) return; box.hidden = !$("[name=ofOn]", F)?.checked; const pr = +$("[name=precio]", F).value, op = +$("[name=ofPrecio]", F).value;
+      $("#ofEj", F).textContent = pr > 0 && op > 0 && op < pr ? `Ese día se verá: ${S(op)} (antes ${S(pr)}) · -${Math.round((1 - op / pr) * 100)}%` : "El precio de oferta debe ser menor que el normal."; };
+    F.addEventListener("input", ofSync); F.addEventListener("change", ofSync); ofSync();
+    $("#delP")?.addEventListener("click", async () => { if (!confirm(`¿Eliminar «${p.nombre}»?`)) return; await DB.del(`negocios/${NEG.id}/productos`, p.id); if (tienePromo(p)) syncPromo({ id: p.id }, true); cerrarModal(); toast("Plato eliminado"); VIEWS.carta(); }); } });
 }
 
 /* ================= NEGOCIO · CAJA ================= */

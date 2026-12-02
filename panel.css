@@ -386,3 +386,24 @@ h1, h2 { font-family: "Manrope", system-ui, sans-serif; letter-spacing: -.02em; 
 h3.sm { font-size: .95rem; margin: 14px 0 6px; }
 .rb-vis { border-top: 1px solid var(--line, #EEE5DC); margin-top: 8px; padding-top: 6px; }
 #rOcL { margin: 6px 0 10px; } #rOcL .chip { display: inline-flex; align-items: center; gap: 6px; } #rOcL .x { border: 0; background: rgba(0,0,0,.12); color: inherit; width: 20px; height: 20px; border-radius: 50%; cursor: pointer; line-height: 1; font-weight: 800; }
+/* 🔥 Promociones del plato */
+.promo-f { border-top: 1px solid var(--line, #EEE5DC); padding-top: 10px; margin-top: 4px; display: grid; gap: 8px; }
+.of-box { background: #FFF8EC; border: 1px solid #F6DFB0; border-radius: 14px; padding: 12px; display: grid; gap: 8px; }
+.dias { display: flex; flex-wrap: wrap; gap: 6px; } .dia input { position: absolute; opacity: 0; pointer-events: none; }
+.dia span { display: inline-block; min-width: 46px; text-align: center; padding: 8px 10px; border-radius: 99px; border: 1.5px solid #E6DCCF; background: #fff; font-weight: 700; font-size: .86rem; cursor: pointer; }
+.dia input:checked + span { background: var(--dark, #1A1430); border-color: var(--dark, #1A1430); color: #fff; } .dia input:focus-visible + span { outline: 2px solid var(--pri); outline-offset: 2px; }
+/* 🎁 Sorteos */
+.so-l { display: grid; gap: 14px; grid-template-columns: repeat(auto-fill, minmax(340px, 1fr)); }
+.so-c { display: flex; gap: 14px; align-items: flex-start; }
+.so-im { width: 96px; height: 96px; flex: none; border-radius: 18px; display: grid; place-items: center; font-size: 2.6rem; background: radial-gradient(110% 90% at 50% 90%, #5B1730, #1A1430); overflow: hidden; }
+.so-im img { width: 100%; height: 100%; object-fit: contain; }
+.so-b { flex: 1; min-width: 0; display: grid; gap: 6px; } .so-b h3 { margin: 2px 0 0; }
+.pz-r { display: grid; grid-template-columns: 58px 1fr 92px auto auto; gap: 8px; align-items: center; margin-bottom: 8px; }
+.pz-f { width: 58px; height: 58px; border-radius: 14px; background: #F4EEF0 center/cover no-repeat; display: grid; place-items: center; cursor: pointer; border: 1.5px dashed #D9CBD0; font-size: 1.3rem; }
+.pz-c { display: flex; align-items: center; gap: 4px; font-weight: 800; } .pz-c input { width: 70px; }
+.so-top { margin: 6px 0 12px 18px; display: grid; gap: 4px; }
+.so-gan { display: grid; gap: 8px; margin: 8px 0 12px; } .so-g { display: flex; gap: 10px; align-items: center; background: #FFF8EC; border-radius: 14px; padding: 8px 10px; }
+.so-g img, .so-g > span { width: 44px; height: 44px; border-radius: 12px; object-fit: contain; background: #1A1430; display: grid; place-items: center; flex: none; } .so-g small { display: block; color: var(--muted); }
+.so-wa { display: flex; justify-content: space-between; align-items: center; gap: 10px; padding: 8px 0; border-bottom: 1px solid #F0E6EA; }
+.kpis.sm3 { grid-template-columns: repeat(3, 1fr); }
+@media (max-width: 640px) { .pz-r { grid-template-columns: 52px 1fr 80px; } .pz-r .chk, .pz-r [data-pzx] { grid-column: span 1; } }

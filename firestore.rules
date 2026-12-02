@@ -21,6 +21,26 @@ service cloud.firestore {
     match /rubros/{id}  { allow read: if true; allow write: if admin(); }
     match /banners/{id} { allow read: if true; allow write: if admin(); }
 
+    // 🔥 Promociones de la ciudad (resumen de combos exclusivos y ofertas del día). Las escribe el negocio dueño del plato;
+    //    el admin puede quitarlas (oculto). Una promo quitada no la puede reactivar el negocio.
+    match /promos/{id} {
+      allow read: if true;
+      allow create: if logueado() && d().negocioId == request.auth.uid && id == request.auth.uid + '_' + d().productoId
+        && d().prov == get(/databases/$(database)/documents/negocios/$(request.auth.uid)).data.prov && d().get('oculto', false) != true && d().precio is number && d().precio < 100000;
+      allow update: if (logueado() && resource.data.negocioId == request.auth.uid && d().negocioId == request.auth.uid && resource.data.get('oculto', false) != true
+          && d().get('oculto', false) != true && d().prov == resource.data.prov && d().productoId == resource.data.productoId) || admin();
+      allow delete: if (logueado() && resource.data.negocioId == request.auth.uid && resource.data.get('oculto', false) != true) || admin();
+    }
+
+    // 🎁 Sorteos: todos ven el sorteo y sus ganadores (nombre corto); solo el admin los crea y sortea.
+    //    Los boletos los da SOLO el servidor (al entregarse un pedido): cada cliente ve únicamente los suyos.
+    match /sorteos/{sid} {
+      allow read: if true;
+      allow write: if admin();
+      match /boletos/{bid} { allow read: if logueado() && (resource.data.uid == request.auth.uid || admin()); allow write: if false; }
+      match /priv/{doc} { allow read, write: if admin(); }
+    }
+
     // Perfil del cliente: solo él (y el admin para verlo)
     match /usuarios/{uid} {
       allow read: if logueado() && (request.auth.uid == uid || admin());
@@ -44,7 +64,15 @@ service cloud.firestore {
 
       // Carta: todos la ven, SOLO el dueño la edita (el admin no)
       match /categorias/{id} { allow read: if true; allow write: if (logueado() && request.auth.uid == nid) || ejemplo(); }
-      match /productos/{id}  { allow read: if true; allow write: if (logueado() && request.auth.uid == nid) || ejemplo(); }
+      // 🔥 Promociones: si el admin quitó la promo de un plato (promoBloqueada), el dueño no puede volver a activarla ni desbloquearla.
+      //    El admin solo puede tocar los campos de promoción (no el precio ni nada más).
+      function promoLibre() { return request.resource.data.get('exclusivo', false) != true && request.resource.data.get('oferta', null) == null; }
+      match /productos/{id}  { allow read: if true;
+        allow create: if (logueado() && request.auth.uid == nid && !('promoBloqueada' in request.resource.data)) || ejemplo();
+        allow update: if (logueado() && request.auth.uid == nid && request.resource.data.get('promoBloqueada', false) == resource.data.get('promoBloqueada', false)
+                          && (resource.data.get('promoBloqueada', false) != true || promoLibre()))
+                      || ejemplo() || (admin() && soloCambia(['exclusivo', 'oferta', 'promoBloqueada', 'promoMotivo']));
+        allow delete: if (logueado() && request.auth.uid == nid) || ejemplo(); }
       // Caja del negocio
       match /movimientos/{id} { allow read: if (logueado() && request.auth.uid == nid) || admin(); allow write: if logueado() && request.auth.uid == nid; }
     }
