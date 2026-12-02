@@ -39,7 +39,7 @@ function pantallaLogin(modo = "entrar") {
   await cargarConfig().catch(() => {}); await cargarRubros(true).catch(() => {});
   let iniciado = false;
   Sesion.alCambiar(async u => {
-    if (iniciado) return location.reload(); iniciado = true; YO = u;
+    if (iniciado) { if ((u && u.uid) !== (YO && YO.uid)) location.reload(); return; } iniciado = true; YO = u;
     if (!u) return pantallaLogin();
     ADMIN = esAdmin(u);
     if (ADMIN) return armar(NAV_ADM, "resumen");
@@ -339,11 +339,11 @@ function lineaRep(p) {
   if (p.entrega !== "delivery" || ["por-validar", "nuevo"].includes(p.estado)) return "";
   const r = p.repartidor, X = (a, t) => `<button class="btn btn-light btn-xs" data-pa="${a}|${esc(p.id)}">${t}</button>`;
   if (r) return `<p class="rep-l">${vehTxt(r.vehiculo)} <b>${esc(r.nombre)}</b>${r.placa ? " · " + esc(r.placa) : ""} · <a href="tel:${esc(r.celular)}">📞 ${esc(r.celular)}</a>${p.estado !== "camino" ? ` <span class="st info">va a tu local</span> ${X("quitarRep", "Quitar")}` : ""}</p>`;
-  if (p.oferta) return `<p class="rep-l busca">🔎 Buscando repartidor${p.vehiculo === "carro" ? " con <b>carro</b>" : p.vehiculo === "moto" ? " con <b>moto</b>" : ""}… ${X("reavisar", "Volver a avisar")}</p>`;
+  if (p.oferta) return `<p class="rep-l busca">🔎 Buscando repartidor${p.vehiculo === "carro" ? " con <b>carro o camioneta</b>" : p.vehiculo === "moto" ? " con <b>moto</b>" : ""}… ${X("reavisar", "Volver a avisar")}</p>`;
   return `<p class="rep-l">${X("pedirRep", "🛵 Pedir repartidor")}</p>`;
 }
 // Ferretería y Talleres: el negocio elige el tamaño del envío
-const campoTam = p => p.entrega === "delivery" && envioGrande(NEG.rubro) ? `<span class="lbl">Tamaño del envío</span><div class="radios">${[["carro", "🚗 Grande · va en carro"], ["moto", "🛵 Pequeño · va solo en moto"]].map(([v, t], i) => `<label class="rd"><input type="radio" name="tam" value="${v}" ${i ? "" : "checked"}><span>${t}</span></label>`).join("")}</div>` : "";
+const campoTam = p => p.entrega === "delivery" && envioGrande(NEG.rubro) ? `<span class="lbl">Tamaño del envío</span><div class="radios">${[["carro", "🚗 Grande · va en carro o camioneta"], ["moto", "🛵 Pequeño · va solo en moto"]].map(([v, t], i) => `<label class="rd"><input type="radio" name="tam" value="${v}" ${i ? "" : "checked"}><span>${t}</span></label>`).join("")}</div>` : "";
 // Aviso a los repartidores de la ciudad (solo ven negocio, zona y distancia; NO los datos del cliente)
 function opOferta(p, veh, tiempo, n = NEG) {
   const z = p.destino ? ciudadCercana(p.destino) : null;

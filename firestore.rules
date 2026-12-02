@@ -56,6 +56,11 @@ service cloud.firestore {
     function taxiConf() { return get(/databases/$(database)/documents/config/general).data.get('taxi', {}); }
     function taxiEn(prov) { return taxiConf().get('activo', false) == true && prov in taxiConf().get('provs', []); }
     function puedeTaxi(uid) { return repDe(uid).vehiculo == 'moto' && repDe(uid).get('taxi', '') == 'aprobado'; }
+    // Qué vehículo puede llevar qué: comida/tiendas → moto y bici; envío grande → carro y camioneta; mudanza → camioneta y camión
+    function vehOferta(v, uid) { return v == 'carro' ? repDe(uid).vehiculo in ['carro', 'camioneta'] : v == 'moto' ? repDe(uid).vehiculo == 'moto' : repDe(uid).vehiculo in ['moto', 'bici']; }
+    function vehEnvio(e, uid) { return e.get('tipo', 'envio') == 'mudanza' ? repDe(uid).vehiculo in ['camioneta', 'camion']
+      : e.get('tipo', 'envio') == 'taxi' ? puedeTaxi(uid)
+      : e.get('tamano', '') == 'grande' ? repDe(uid).vehiculo in ['carro', 'camioneta'] : repDe(uid).vehiculo in ['moto', 'bici']; }
 
     // Ficha del repartidor (DNI, domicilio…): solo él y el admin
     match /repartidores/{uid} {
@@ -82,7 +87,7 @@ service cloud.firestore {
         // Tomarla: solo si está libre, el repartidor está activo y tiene el vehículo correcto
         || (repActivo() && resource.data.estado == 'libre' && d().estado == 'tomado' && d().tomadoPor == request.auth.uid
             && soloCambia(['estado', 'tomadoPor', 'tomado'])
-            && (resource.data.vehiculo == 'todos' || resource.data.vehiculo == repDe(request.auth.uid).vehiculo))
+            && vehOferta(resource.data.get('vehiculo', 'todos'), request.auth.uid))
         // Soltarla (no puede llevarla)
         || (logueado() && resource.data.get('tomadoPor', null) == request.auth.uid && d().estado == 'libre' && d().tomadoPor == null && soloCambia(['estado', 'tomadoPor', 'soltadoPor']));
       allow delete: if false;
@@ -237,9 +242,7 @@ service cloud.firestore {
         // Repartidor: acepta el precio del cliente
         || (repActivo() && resource.data.estado == 'buscando' && d().estado == 'asignado' && d().repUid == request.auth.uid && d().repartidor.uid == request.auth.uid
             && d().precio == resource.data.oferta && repDe(request.auth.uid).prov == resource.data.prov
-            && (resource.data.get('tipo', 'envio') == 'mudanza' ? repDe(request.auth.uid).vehiculo in ['camioneta', 'camion']
-                : resource.data.get('tipo', 'envio') == 'taxi' ? puedeTaxi(request.auth.uid)
-                : (resource.data.tamano != 'grande' || repDe(request.auth.uid).vehiculo in ['carro', 'camioneta', 'camion']))
+            && vehEnvio(resource.data, request.auth.uid)
             && soloCambia(['estado', 'repUid', 'repartidor', 'precio', 'asignadoEn', 'actualizado']))
         // Su repartidor: ubicación, «recogí» y «entregado»; o soltarlo antes de recoger
         || (suRep() && soloCambia(['estado', 'repartidor', 'recogido', 'entregado', 'actualizado', 'repUid', 'precio', 'buscadoEn', 'llegoEn'])
@@ -260,8 +263,7 @@ service cloud.firestore {
         allow read: if logueado() && (request.auth.uid == rid || admin() || get(/databases/$(database)/documents/envios/$(eid)).data.clienteUid == request.auth.uid);
         allow create, update: if repActivo() && request.auth.uid == rid && d().repUid == rid && d().rep.uid == rid && d().precio is number && d().precio >= 1 && d().precio < 20000
           && get(/databases/$(database)/documents/envios/$(eid)).data.estado == 'buscando'
-          && (get(/databases/$(database)/documents/envios/$(eid)).data.get('tipo', 'envio') != 'mudanza' || repDe(request.auth.uid).vehiculo in ['camioneta', 'camion'])
-          && (get(/databases/$(database)/documents/envios/$(eid)).data.get('tipo', 'envio') != 'taxi' || puedeTaxi(request.auth.uid));
+          && vehEnvio(get(/databases/$(database)/documents/envios/$(eid)).data, request.auth.uid);
         allow delete: if logueado() && request.auth.uid == rid;
       }
     }
