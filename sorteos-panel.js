@@ -93,7 +93,7 @@ function formSorteo(s, todos) {
     }
     const id = s?.id || "so" + Date.now().toString(36);
     const premios = sorteado ? s.premios : await Promise.all(PZ.map(async (p, i) => ({ id: p.id || "p" + i, nombre: p.nombre.trim().slice(0, 60), cant: Math.min(500, Math.max(1, Math.round(+p.cant))), mayor: !!p.mayor,
-      img: await subirFoto(`web/sorteos/${id}-${p.id || i}-${Date.now().toString(36)}.jpg`, p.img) })));
+      img: await subirFoto(`web/sorteos/${id}-${p.id || i}-${Date.now().toString(36)}.${String(p.img).startsWith("data:image/webp") ? "webp" : String(p.img).startsWith("data:image/png") ? "png" : "jpg"}`, p.img) })));
     if (!premios.some(p => p.mayor)) premios[0].mayor = true;
     const tit = d.titulo.trim() || (fec ? new Date(fec).toLocaleDateString("es-PE", { timeZone: "America/Lima", weekday: "long", day: "numeric", month: "long" }).replace(/^./, c => c.toUpperCase()) : "Sorteo");
     const data = { prov, titulo: tit, estado: d.estado, inicio: sorteado ? s.inicio : ini, fecha: sorteado ? s.fecha : fec, premios, envivo: { fb: d.fb.trim(), fbN: d.fbN.trim(), tiktok: d.tiktok.trim(), wa: d.wa.trim() },
@@ -106,7 +106,7 @@ function formSorteo(s, todos) {
     pintarPz();
     $("#soPA")?.addEventListener("click", () => { leerPz(); PZ.push({ id: "p" + Date.now().toString(36), nombre: "", cant: 1, img: "", mayor: false }); pintarPz(); });
     $("#soPz").addEventListener("click", e => { const x = e.target.closest("[data-pzx]"); if (x) { leerPz(); PZ.splice(+x.dataset.pzx, 1); pintarPz(); } });
-    $("#soPz").addEventListener("change", async e => { const f = e.target.closest("[data-pzf]"); if (f && f.files[0]) { leerPz(); PZ[+f.dataset.pzf].img = await redimensionar(f.files[0], 900, .82); pintarPz(); }
+    $("#soPz").addEventListener("change", async e => { const f = e.target.closest("[data-pzf]"); if (f && f.files[0]) { leerPz(); const fi = f.files[0], transp = /png|webp|gif/.test(fi.type); PZ[+f.dataset.pzf].img = await redimensionar(fi, 900, .85, transp ? "image/webp" : "image/jpeg"); pintarPz(); }
       const m = e.target.closest("[data-pzm]"); if (m) { leerPz(); PZ.forEach((p, i) => p.mayor = i === +m.dataset.pzm); pintarPz(); } });
   } });
   function pintarPz() {
