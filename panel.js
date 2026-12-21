@@ -1089,14 +1089,19 @@ VIEWS.enviosAdm = async () => {
 /* ===== 🏙️ Ciudades: «Solo servicios» (por defecto) o «Completa» =====
    Solo servicios: la app del cliente muestra taxi en moto, envíos, mudanzas y auxilio mecánico (sin comida ni tiendas).
    Completa: comida, tiendas, ofertas y todo lo demás. Se guarda en config/general.completas (lista de "Departamento|Provincia"). */
+const SERV_IMG = [["taxi", "Taxi en moto", "🏍️"], ["envio", "Enviar paquete", "📦"], ["mudanza", "Mudanza", "🚚"], ["auxilio", "Auxilio mecánico", "🛠️"]];
 VIEWS.ciudades = async () => {
-  await cargarConfig(); const U = window.UBIGEO || {}, COMP = [...(CONF.completas || [])], deps = Object.keys(U).sort((a, b) => a.localeCompare(b));
+  await cargarConfig(); const SI = { ...(CONF.servImg || {}) }, U = window.UBIGEO || {}, COMP = [...(CONF.completas || [])], deps = Object.keys(U).sort((a, b) => a.localeCompare(b));
   const ns = await DB.list("negocios", ["estado", "==", "activo"]).catch(() => []), porProv = {};
   ns.forEach(n => { if (n.prov) porProv[n.prov] = (porProv[n.prov] || 0) + 1; });
   const conNeg = Object.keys(porProv).sort((a, b) => porProv[b] - porProv[a]);
   const guardar = async (msg) => { await DB.set("config", "general", { completas: [...new Set(COMP)].slice(0, 300) }); await cargarConfig(); toast(msg); VIEWS.ciudades(); };
   const nom = k => { const [d, p] = String(k).split("|"); return `${esc(p || k)} <small>(${esc(d || "")})</small>`; };
   $("#view").innerHTML = topBar("Ciudades", "Toda ciudad empieza en «Solo servicios»: taxi en moto, envíos, mudanzas y auxilio mecánico. Marca como «Completa» las ciudades donde también quieres comida, tiendas y ofertas.") + `
+    <section class="card"><h2>${ico("star")} Imágenes de los servicios</h2>
+      <p class="muted sm">Se ven en el Inicio de las ciudades «Solo servicios». Sube un <b>PNG sin fondo</b> (se guarda sin fondo). Si no subes ninguna, se muestra el dibujo.</p>
+      <div class="sv-adm">${SERV_IMG.map(([k, t, e]) => `<div class="sv-slot"><div class="sv-prev">${SI[k] ? `<img src="${esc(SI[k])}" alt="">` : `<span>${e}</span>`}</div><b>${t}</b>
+        <label class="btn btn-light btn-sm">${ico("plus")} ${SI[k] ? "Cambiar" : "Subir"} imagen<input type="file" accept="image/*" hidden data-svi="${k}"></label>${SI[k] ? `<button type="button" class="btn btn-light btn-sm" data-svq="${k}">Quitar</button>` : ""}</div>`).join("")}</div></section>
     <section class="card"><h2>${ico("compass")} Ciudades completas <small class="muted">(${COMP.length})</small></h2>
       <p class="muted sm">En estas provincias la app muestra comida, tiendas, ofertas y combos. Todas las demás ven solo servicios.</p>
       <div class="chips" id="cdL">${COMP.map(k => `<span class="chip on">${nom(k)} <button type="button" class="x" data-cdq="${esc(k)}" aria-label="Pasar a solo servicios">×</button></span>`).join("") || `<p class="muted sm">Ninguna todavía: todas las ciudades están en «Solo servicios».</p>`}</div>
@@ -1108,6 +1113,13 @@ VIEWS.ciudades = async () => {
         <td><button class="btn btn-light btn-sm" data-cdt="${esc(k)}">${c ? "Pasar a solo servicios" : "Marcar completa"}</button></td></tr>`; }).join("") || `<tr><td colspan="4" class="muted">Aún no hay negocios activos.</td></tr>`}</tbody></table></div></section>`;
   const provSel = () => { const d = $("#cdDep").value; $("#cdProv").innerHTML = Object.keys(U[d] || {}).sort((a, b) => a.localeCompare(b)).map(p => `<option>${esc(p)}</option>`).join(""); };
   provSel(); $("#cdDep").onchange = provSel;
+  // Subir / quitar la imagen de un servicio
+  $$("[data-svi]").forEach(inp => inp.onchange = async () => { const f = inp.files[0], k = inp.dataset.svi; if (!f) return;
+    try { toast("Subiendo imagen…"); const transp = /png|webp|gif/.test(f.type), d = await redimensionar(f, 400, .9, transp ? "image/webp" : "image/jpeg");
+      SI[k] = await subirFoto(`web/servicios/${k}-${Date.now().toString(36)}.${d.startsWith("data:image/webp") ? "webp" : d.startsWith("data:image/png") ? "png" : "jpg"}`, d);
+      await DB.set("config", "general", { servImg: SI }); await cargarConfig(); toast("✅ Imagen guardada"); VIEWS.ciudades(); }
+    catch (e) { console.error(e); toast("No se pudo subir la imagen", true); } });
+  $$("[data-svq]").forEach(b => b.onclick = async () => { delete SI[b.dataset.svq]; await DB.set("config", "general", { servImg: { taxi: SI.taxi || "", envio: SI.envio || "", mudanza: SI.mudanza || "", auxilio: SI.auxilio || "" } }); await cargarConfig(); toast("Imagen quitada"); VIEWS.ciudades(); });
   $("#cdAdd").onclick = () => { const p = $("#cdProv").value; if (!p) return; const k = provKey($("#cdDep").value, p); if (COMP.includes(k)) return toast("Esa ciudad ya está como completa"); COMP.push(k); guardar(`✅ ${p}: ahora es ciudad completa`); };
   $("#view").onclick = e => { const q = e.target.closest("[data-cdq]"), t = e.target.closest("[data-cdt]");
     const k = q ? q.dataset.cdq : t ? t.dataset.cdt : null; if (!k) return; const i = COMP.indexOf(k), p = k.split("|")[1];
