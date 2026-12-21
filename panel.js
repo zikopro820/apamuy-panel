@@ -5,7 +5,7 @@
    ========================================================= */
 const VIEWS = {}; let VISTA = "", YO = null, NEG = null, ADMIN = false;
 const NAV_NEG = [["inicio", "home", "Inicio"], ["pedidos", "bell", "Pedidos"], ["carta", "fire", "Carta y precios"], ["caja", "cash", "Caja"], ["comision", "percent", "Comisión Apamuy"], ["negocio", "store", "Mi negocio"]];
-const NAV_ADM = [["resumen", "home", "Resumen"], ["negocios", "store", "Negocios"], ["pedidosAdm", "bell", "Pedidos"], ["enviosAdm", "box", "Envíos y mudanzas"], ["comisiones", "percent", "Comisiones"], ["cobrosNeg", "cash", "Cobros negocios"], ["consultar", "search", "Consultar DNI / RUC"], ["repartidores", "bike", "Repartidores"], ["taxiAdm", "bike", "Taxi en moto"], ["cobrosRep", "cash", "Cobros repartidores"],
+const NAV_ADM = [["resumen", "home", "Resumen"], ["negocios", "store", "Negocios"], ["pedidosAdm", "bell", "Pedidos"], ["enviosAdm", "box", "Envíos y mudanzas"], ["comisiones", "percent", "Comisiones"], ["cobrosNeg", "cash", "Cobros negocios"], ["consultar", "search", "Consultar DNI / RUC"], ["repartidores", "bike", "Repartidores"], ["ciudades", "compass", "Ciudades"], ["taxiAdm", "bike", "Taxi en moto"], ["cobrosRep", "cash", "Cobros repartidores"],
   ["clientes", "users", "Clientes"], ["web", "compass", "Página web"], ["rubros", "grid", "Rubros"], ["banners", "star", "Banners"], ["promosAdm", "tag", "Promociones"], ["sorteosAdm", "star", "Sorteos"], ["qrNeg", "grid", "QR de negocios"], ["config", "gear", "Comisión y delivery"]];
 const ESTADOS_N = { pendiente: ["En revisión", "warn"], activo: ["Activo", "ok"], suspendido: ["Suspendido", "bad"], rechazado: ["Rechazado", "bad"] };
 const estN = e => { const [t, c] = ESTADOS_N[e] || [e, "mute"]; return `<span class="st ${c}">${t}</span>`; };
@@ -1083,4 +1083,34 @@ VIEWS.enviosAdm = async () => {
     ${l.map(e => `<tr><td>${fmtH(e.creado)}</td><td class="mono">${esc(e.codigo)}</td><td>${esc(e.origen.dis)} → ${esc(e.destino.dis)}${e.interprov ? ` <span class="st warn">${esc(e.destino.provincia)}</span>` : ""}<small>${e.km} km</small></td><td>${e.tipo === "taxi" ? `<span class="st warn">🏍️ Taxi</span> 1 pasajero<small>${esc(e.contenido || "")}${e.llegoEn ? " · llegó " + fmtH(e.llegoEn) : ""}</small>` : e.tipo === "mudanza" ? `<span class="st info">🚚 Mudanza</span> ${esc(MUD[e.carga]?.[0] || "")}<small>${esc(mudTxt(e))}${e.programado ? " · 📅 " + esc(fechaMud(e.programado)) : ""}</small>` : `${esc(TAM[e.tamano]?.[0] || "")}<small>${esc(e.contenido)}</small>`}</td>
       <td class="r"><b>${S(e.precio ?? e.oferta)}</b>${e.precio != null && e.precio !== e.oferta ? `<small>ofreció ${S(e.oferta)}</small>` : ""}</td><td>${e.repartidor ? `${vehTxt(e.repartidor.vehiculo).split(" ")[0]} ${esc(e.repartidor.nombre)}` : "—"}</td><td><span class="st ${(EST_E[e.estado] || [])[1] || "mute"}">${esc((EST_E[e.estado] || [e.estado])[0])}</span></td></tr>`).join("") || `<tr><td colspan="7" class="muted">Sin envíos ese día.</td></tr>`}</tbody></table></div></section>`;
   $("#ead").onchange = e => { EA_D = e.target.value; VIEWS.enviosAdm(); };
+};
+
+
+/* ===== 🏙️ Ciudades: «Solo servicios» (por defecto) o «Completa» =====
+   Solo servicios: la app del cliente muestra taxi en moto, envíos, mudanzas y auxilio mecánico (sin comida ni tiendas).
+   Completa: comida, tiendas, ofertas y todo lo demás. Se guarda en config/general.completas (lista de "Departamento|Provincia"). */
+VIEWS.ciudades = async () => {
+  await cargarConfig(); const U = window.UBIGEO || {}, COMP = [...(CONF.completas || [])], deps = Object.keys(U).sort((a, b) => a.localeCompare(b));
+  const ns = await DB.list("negocios", ["estado", "==", "activo"]).catch(() => []), porProv = {};
+  ns.forEach(n => { if (n.prov) porProv[n.prov] = (porProv[n.prov] || 0) + 1; });
+  const conNeg = Object.keys(porProv).sort((a, b) => porProv[b] - porProv[a]);
+  const guardar = async (msg) => { await DB.set("config", "general", { completas: [...new Set(COMP)].slice(0, 300) }); await cargarConfig(); toast(msg); VIEWS.ciudades(); };
+  const nom = k => { const [d, p] = String(k).split("|"); return `${esc(p || k)} <small>(${esc(d || "")})</small>`; };
+  $("#view").innerHTML = topBar("Ciudades", "Toda ciudad empieza en «Solo servicios»: taxi en moto, envíos, mudanzas y auxilio mecánico. Marca como «Completa» las ciudades donde también quieres comida, tiendas y ofertas.") + `
+    <section class="card"><h2>${ico("compass")} Ciudades completas <small class="muted">(${COMP.length})</small></h2>
+      <p class="muted sm">En estas provincias la app muestra comida, tiendas, ofertas y combos. Todas las demás ven solo servicios.</p>
+      <div class="chips" id="cdL">${COMP.map(k => `<span class="chip on">${nom(k)} <button type="button" class="x" data-cdq="${esc(k)}" aria-label="Pasar a solo servicios">×</button></span>`).join("") || `<p class="muted sm">Ninguna todavía: todas las ciudades están en «Solo servicios».</p>`}</div>
+      <div class="g3"><label class="fld"><span>Departamento</span><select id="cdDep">${deps.map(d => `<option>${esc(d)}</option>`).join("")}</select></label><label class="fld"><span>Provincia</span><select id="cdProv"></select></label><div class="fld"><span>&nbsp;</span><button type="button" class="btn btn-pri" id="cdAdd">${ico("plus")} Marcar como completa</button></div></div></section>
+    <section class="card"><h2>${ico("store")} Provincias con negocios activos</h2>
+      <p class="muted sm">Si una provincia tiene negocios pero está en «Solo servicios», sus clientes no los ven hasta que la marques como completa.</p>
+      <div class="tbl-w"><table class="tbl"><thead><tr><th>Provincia</th><th>Negocios activos</th><th>Modo</th><th></th></tr></thead><tbody>
+      ${conNeg.map(k => { const c = COMP.includes(k); return `<tr><td>${nom(k)}</td><td>${porProv[k]}</td><td>${c ? `<span class="st ok">Completa</span>` : `<span class="st warn">Solo servicios</span>`}</td>
+        <td><button class="btn btn-light btn-sm" data-cdt="${esc(k)}">${c ? "Pasar a solo servicios" : "Marcar completa"}</button></td></tr>`; }).join("") || `<tr><td colspan="4" class="muted">Aún no hay negocios activos.</td></tr>`}</tbody></table></div></section>`;
+  const provSel = () => { const d = $("#cdDep").value; $("#cdProv").innerHTML = Object.keys(U[d] || {}).sort((a, b) => a.localeCompare(b)).map(p => `<option>${esc(p)}</option>`).join(""); };
+  provSel(); $("#cdDep").onchange = provSel;
+  $("#cdAdd").onclick = () => { const p = $("#cdProv").value; if (!p) return; const k = provKey($("#cdDep").value, p); if (COMP.includes(k)) return toast("Esa ciudad ya está como completa"); COMP.push(k); guardar(`✅ ${p}: ahora es ciudad completa`); };
+  $("#view").onclick = e => { const q = e.target.closest("[data-cdq]"), t = e.target.closest("[data-cdt]");
+    const k = q ? q.dataset.cdq : t ? t.dataset.cdt : null; if (!k) return; const i = COMP.indexOf(k), p = k.split("|")[1];
+    if (i >= 0) { if (!confirm(`¿Pasar ${p} a «Solo servicios»? Sus clientes dejarán de ver comida y tiendas (los negocios no se borran).`)) return; COMP.splice(i, 1); guardar(`${p}: ahora solo servicios`); }
+    else { COMP.push(k); guardar(`✅ ${p}: ahora es ciudad completa`); } };
 };
